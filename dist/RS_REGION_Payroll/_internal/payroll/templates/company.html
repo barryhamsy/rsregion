@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head"><h1>Company details</h1></div>
+<form method="post" class="card form">
+  <label>Company name
+    <input name="name" value="{{ company['name'] if company else '' }}" required>
+  </label>
+  <label>Address
+    <textarea name="address" rows="2">{{ company['address'] if company else '' }}</textarea>
+  </label>
+  <div class="row">
+    <label>Tel<input name="tel" value="{{ company['tel'] if company else '' }}"></label>
+    <label>Fax<input name="fax" value="{{ company['fax'] if company else '' }}"></label>
+  </div>
+  <div class="row">
+    <label>Director name<input name="director_name" value="{{ company['director_name'] if company else '' }}"></label>
+    <label>Director title<input name="director_title" value="{{ company['director_title'] if company else 'Director' }}"></label>
+  </div>
+  <div class="actions">
+    <button class="btn" type="submit">Save</button>
+    <a class="btn ghost" href="{{ url_for('index') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

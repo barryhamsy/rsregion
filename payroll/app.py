@@ -14,7 +14,12 @@ from .db import init_db, db_cursor, db_exists, DEFAULT_DB, DTYPE_LABELS
 from . import models, payslip as payslip_gen, voucher as voucher_gen
 from .seed import seed
 
-app = Flask(__name__)
+PKG_DIR = os.path.dirname(os.path.abspath(__file__))
+app = Flask(
+    __name__,
+    template_folder=os.path.join(PKG_DIR, "templates"),
+    static_folder=os.path.join(PKG_DIR, "static"),
+)
 app.secret_key = "rs-region-payroll-local"
 
 MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",

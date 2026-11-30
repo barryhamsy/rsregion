@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <div class="crumb"><a href="{{ url_for('index') }}">Dashboard</a> / Period</div>
+    <h1>{{ period }}</h1>
+  </div>
+  <div class="head-actions">
+    <a class="btn" href="{{ url_for('voucher_pdf', period_sort=period_sort) }}">Download voucher (.pdf)</a>
+  </div>
+</div>
+
+<div class="card">
+  <table class="tbl">
+    <thead><tr>
+      <th>Worker</th><th>Group</th>
+      <th class="r">Gross</th><th class="r">Deductions</th><th class="r">Net</th><th></th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for it in items %}
+      <tr>
+        <td>{{ it['ps']['worker_name'] }}</td>
+        <td class="muted">{{ it['ps']['contract_group'] or '—' }}</td>
+        <td class="r">{{ it['gross'] | money }}</td>
+        <td class="r">{{ it['ded'] | money }}</td>
+        <td class="r strong">{{ it['net'] | money }}</td>
+        <td class="r"><a class="link" href="{{ url_for('payslip_pdf', payslip_id=it['ps']['id']) }}">Payslip ↓</a></td>
+        <td class="r"><a class="link" href="{{ url_for('payslip_edit', payslip_id=it['ps']['id']) }}">Edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th colspan="4" class="r">Total net</th>
+        <th class="r">RM {{ total | money }}</th><th></th><th></th>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+{% if missing %}
+<div class="card">
+  <h2>Add payslip for…</h2>
+  <div class="chips">
+    {% for w in missing %}
+      <a class="chip" href="{{ url_for('payslip_edit', worker_id=w['id'], period=period, period_sort=period_sort) }}">+ {{ w['name'] }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

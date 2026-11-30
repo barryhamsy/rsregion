@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <a class="btn" href="{{ url_for('payslip_edit') }}">+ New payslip</a>
+</div>
+
+{% if not company %}
+  <div class="card notice">
+    No company set yet. <a href="{{ url_for('company_edit') }}">Add your company details</a> to start.
+  </div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Pay periods</h2>
+    {% if periods %}
+    <table class="tbl">
+      <thead><tr><th>Period</th><th class="r">Payslips</th><th class="r">Total net</th><th></th></tr></thead>
+      <tbody>
+        {% for p in periods %}
+        <tr>
+          <td><a href="{{ url_for('period_view', period_sort=p['period_sort']) }}">{{ p['period'] }}</a></td>
+          <td class="r">{{ p['n'] }}</td>
+          <td class="r">RM {{ period_totals[p['period_sort']] | money }}</td>
+          <td class="r">
+            <a class="link" href="{{ url_for('voucher_pdf', period_sort=p['period_sort']) }}">Voucher ↓</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="muted">No payslips yet. Create one to get started.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Workers <span class="pill">{{ workers|length }}</span></h2>
+    <p class="muted">Active and inactive staff on file.</p>
+    <a class="btn ghost" href="{{ url_for('workers_list') }}">Manage workers</a>
+    <a class="btn ghost" href="{{ url_for('worker_edit') }}">+ Add worker</a>
+  </div>
+</div>
+{% endblock %}

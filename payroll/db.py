@@ -4,14 +4,64 @@ A single-file database (payroll.db) keeps the whole thing portable: copy
 the file and you've copied all your data. No server, no external deps.
 """
 import os
+import shutil
 import sqlite3
+import sys
+import tempfile
 from contextlib import contextmanager
 
-# The DB lives next to the project root by default. Override with env var.
-DEFAULT_DB = os.environ.get(
-    "PAYROLL_DB",
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "payroll.db"),
-)
+
+def _is_dir_writable(folder):
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".payroll_test_", delete=True):
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def _resolve_default_db():
+    env_db = os.environ.get("PAYROLL_DB")
+    if env_db:
+        return env_db
+
+    if getattr(sys, "frozen", False):
+        app_dir = os.path.dirname(os.path.abspath(sys.executable))
+        bundle_dir = getattr(sys, "_MEIPASS", app_dir)
+    else:
+        app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bundle_dir = app_dir
+
+    app_db = os.path.join(app_dir, "payroll.db")
+    bundled_db = os.path.join(bundle_dir, "payroll.db")
+
+    if _is_dir_writable(app_dir):
+        if not os.path.exists(app_db) and os.path.exists(bundled_db) and os.path.abspath(app_db) != os.path.abspath(bundled_db):
+            try:
+                shutil.copy2(bundled_db, app_db)
+            except OSError:
+                pass
+        return app_db
+
+    # Fallback when installed into a protected directory such as C:\Program Files
+    base_appdata = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    user_dir = os.path.join(base_appdata, "RS REGION Payroll")
+    os.makedirs(user_dir, exist_ok=True)
+    user_db = os.path.join(user_dir, "payroll.db")
+    if not os.path.exists(user_db):
+        for candidate in (app_db, bundled_db):
+            if os.path.exists(candidate):
+                try:
+                    shutil.copy2(candidate, user_db)
+                    break
+                except OSError:
+                    pass
+    return user_db
+
+
+# The DB lives next to the project root / executable by default (or %LOCALAPPDATA% if read-only).
+DEFAULT_DB = _resolve_default_db()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS company (
