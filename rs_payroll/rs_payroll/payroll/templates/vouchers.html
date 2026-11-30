@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <h1>Payment Vouchers</h1>
+  <a class="btn ghost" href="{{ url_for('payslip_edit') }}">+ New payslip</a>
+</div>
+
+<div class="card">
+  {% if periods %}
+  <table class="tbl">
+    <thead><tr><th>Month</th><th class="r">Payslips</th><th class="r">Total net</th><th></th><th></th></tr></thead>
+    <tbody>
+      {% for p in periods %}
+      <tr>
+        <td><a href="{{ url_for('period_view', period_sort=p['period_sort']) }}">{{ p['period'] }}</a></td>
+        <td class="r">{{ p['n'] }}</td>
+        <td class="r">RM {{ totals[p['period_sort']] | money }}</td>
+        <td class="r"><a class="link" href="{{ url_for('voucher_pdf', period_sort=p['period_sort']) }}" target="_blank">Print / view ↗</a></td>
+        <td class="r"><a class="btn sm" href="{{ url_for('voucher_pdf', period_sort=p['period_sort']) }}">Download .pdf</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="muted">No payslips yet — create one to generate a voucher.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <h1>Workers</h1>
+  <a class="btn" href="{{ url_for('worker_edit') }}">+ Add worker</a>
+</div>
+<div class="card">
+<table class="tbl">
+  <thead><tr>
+    <th>Name</th><th>IC / Passport</th><th>Group</th>
+    <th class="r">Advance bal.</th><th></th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for w in workers %}
+    <tr {% if not w['active'] %}class="inactive"{% endif %}>
+      <td>
+        {{ w['name'] }}{% if w['role'] %} <span class="muted">({{ w['role'] }})</span>{% endif %}
+        {% if not w['active'] %}<span class="pill grey">inactive</span>{% endif %}
+      </td>
+      <td class="muted">{{ w['ic_passport'] or '—' }}</td>
+      <td class="muted">{{ w['contract_group'] or '—' }}</td>
+      <td class="r">{% if w['advance_balance'] %}RM {{ w['advance_balance'] | money }}{% else %}—{% endif %}</td>
+      <td class="r"><a class="link" href="{{ url_for('worker_edit', worker_id=w['id']) }}">Edit</a></td>
+      <td class="r">
+        <form method="post" action="{{ url_for('worker_delete', worker_id=w['id']) }}"
+              onsubmit="return confirm('Delete {{ w['name'] }} and all their payslips?');">
+          <button class="link danger" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">No workers yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

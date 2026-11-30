@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RS REGION Payroll{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">RS&nbsp;REGION <span>Payroll</span></a>
+    <nav>
+      <a href="{{ url_for('index') }}">Dashboard</a>
+      <a href="{{ url_for('payslip_edit') }}">New Payslip</a>
+      <a href="{{ url_for('vouchers_list') }}">Vouchers</a>
+      <a href="{{ url_for('workers_list') }}">Workers</a>
+      <a href="{{ url_for('company_edit') }}">Company</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash">{% for m in messages %}<div>{{ m }}</div>{% endfor %}</div>
+      {% endif %}
+    {% endwith %}
+    {% block body %}{% endblock %}
+  </main>
+
+  <footer class="foot">Local payroll system · data stored in <code>payroll.db</code> (SQLite)</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

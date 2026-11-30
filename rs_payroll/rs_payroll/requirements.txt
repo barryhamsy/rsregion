@@ -1,0 +1,8 @@
+# Core (required)
+Flask>=3.0
+reportlab>=4.0      # payslip + payment voucher PDF generation
+
+# Optional: native desktop window instead of a browser tab.
+# Install this to match your usual pywebview workflow:
+#   pip install pywebview
+# pywebview>=5.0

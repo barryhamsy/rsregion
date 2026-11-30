@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="page-head">
+  <h1>{{ 'Edit payslip' if ps.get('id') else 'New payslip' }}</h1>
+</div>
+
+<div id="adv-banner" class="adv-banner">
+  Outstanding advance for <strong id="adv-name">this worker</strong>:
+  <strong>RM <span id="adv-amt">0.00</span></strong>
+</div>
+
+<form method="post" class="card form" id="payslip-form">
+  <div class="row">
+    <label>Worker
+      <select name="worker_id" id="worker-sel" required onchange="updateAdv()">
+        {% for w in workers %}
+          <option value="{{ w['id'] }}" data-name="{{ w['name'] }}" {% if w['id']==ps['worker_id'] %}selected{% endif %}>
+            {{ w['name'] }}{% if w['role'] %} ({{ w['role'] }}){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <label>Month
+      <input type="month" name="period_month" value="{{ ps['period_sort'] }}" required>
+    </label>
+    <label>Pay date
+      <input type="date" name="pay_date_iso" value="{{ pay_date_iso }}">
+    </label>
+    <label>Earnings header
+      <input name="earnings_header" value="{{ ps['earnings_header'] }}">
+    </label>
+  </div>
+
+  <h2 class="sec">Earnings</h2>
+  <div class="row">
+    <label>Gaji / Salary (RM)
+      <input type="number" step="0.01" name="salary" id="salary" class="num"
+             oninput="recomputeEpf()" placeholder="0.00"
+             value="{{ '%.2f'|format(ps['salary']) if ps.get('salary') else '' }}">
+      <span class="muted">Basic pay — EPF % is calculated from this.</span>
+    </label>
+  </div>
+
+  <p class="muted sub-lbl">Additional earnings / allowances:</p>
+  <table class="tbl editable" id="earn-tbl">
+    <thead><tr><th>Description</th><th class="w-s">Qty</th><th class="w-s">Rate</th><th class="w-m r">Amount</th><th></th></tr></thead>
+    <tbody>
+      {% for e in earnings %}
+      <tr>
+        <td><input name="earn_desc" value="{{ e['description'] }}"></td>
+        <td><input name="earn_qty" class="num" value="{{ e['qty'] if e['qty'] is not none else '' }}"></td>
+        <td><input name="earn_rate" class="num" value="{{ e['rate'] if e['rate'] is not none else '' }}"></td>
+        <td><input name="earn_amount" class="num amt" value="{{ '%.2f'|format(e['amount']) }}"></td>
+        <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <button type="button" class="btn ghost sm" onclick="addEarn()">+ Add earning line</button>
+  <div class="subtotal">Gross: RM <span id="gross">0.00</span></div>
+
+  <h2 class="sec">Deductions</h2>
+  <table class="tbl editable" id="ded-tbl">
+    <thead><tr><th class="w-m">Type</th><th>Label / note</th><th class="w-s">% salary</th><th class="w-m r">Amount</th><th></th></tr></thead>
+    <tbody>
+      {% for d in deductions %}
+      <tr>
+        <td>
+          <select name="ded_type" onchange="syncLabel(this);toggleRate(this)">
+            {% for k,v in dtype_labels.items() %}
+              <option value="{{ k }}" {% if d['dtype']==k %}selected{% endif %}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td><input name="ded_label" value="{{ d['label'] }}"></td>
+        <td class="rate-cell">
+          <select name="ded_rate" class="ded-rate" onchange="applyEpf(this)"
+                  style="{{ '' if d['dtype']=='EPF' else 'display:none' }}">
+            <option value="">—</option>
+            <option value="8" {% if d['rate']==8 %}selected{% endif %}>8%</option>
+            <option value="11" {% if d['rate']==11 %}selected{% endif %}>11%</option>
+            <option value="12" {% if d['rate']==12 %}selected{% endif %}>12%</option>
+          </select>
+        </td>
+        <td><input name="ded_amount" class="num amt" value="{{ '%.2f'|format(d['amount']) }}"></td>
+        <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="ded-buttons">
+    <button type="button" class="btn ghost sm" onclick="addDed('EPF')">+ EPF</button>
+    <button type="button" class="btn ghost sm" onclick="addDed('SOCSO')">+ SOCSO &amp; EIS</button>
+    <button type="button" class="btn ghost sm" onclick="addDed('PCB')">+ PCB</button>
+    <button type="button" class="btn ghost sm" onclick="addDed('ADVANCE')">+ Advance repayment</button>
+    <button type="button" class="btn ghost sm" onclick="addDed('OTHER')">+ Other</button>
+  </div>
+  <div class="subtotal">Deductions: RM <span id="dedtotal">0.00</span></div>
+
+  <label>Note (optional, printed in the POTONGAN area if no advance line)
+    <textarea name="note" rows="2">{{ ps['note'] }}</textarea>
+  </label>
+
+  <div class="nettotal">Net pay (Jumlah Gaji Terima): <strong>RM <span id="net">0.00</span></strong></div>
+
+  <div class="actions">
+    <button class="btn" type="submit">Save payslip</button>
+    <a class="btn ghost" href="{{ url_for('period_view', period_sort=ps['period_sort']) if ps.get('id') else url_for('index') }}">Cancel</a>
+    {% if ps.get('id') %}
+    <a class="btn ghost" href="{{ url_for('payslip_pdf', payslip_id=ps['id']) }}">Download .pdf</a>
+    {% endif %}
+  </div>
+</form>
+
+<form id="del-form" method="post"
+      action="{{ url_for('payslip_delete', payslip_id=ps['id']) if ps.get('id') else '#' }}"
+      onsubmit="return confirm('Delete this payslip?');">
+  {% if ps.get('id') %}<button class="link danger" type="submit">Delete this payslip</button>{% endif %}
+</form>
+
+{% endblock %}
+{% block scripts %}
+<script>
+const DLABELS = {{ dtype_labels | tojson }};
+const BAL = {{ balances | tojson }};
+
+function num(v){ const n = parseFloat(v); return isNaN(n)?0:n; }
+function rmRow(btn){ btn.closest('tr').remove(); recalc(); }
+
+function updateAdv(){
+  const sel = document.getElementById('worker-sel');
+  if(!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  const bal = BAL[sel.value] || 0;
+  document.getElementById('adv-name').textContent = opt ? opt.dataset.name : 'this worker';
+  document.getElementById('adv-amt').textContent = bal.toFixed(2);
+  document.getElementById('adv-banner').classList.toggle('zero', bal <= 0);
+}
+
+function addEarn(){
+  const tb = document.querySelector('#earn-tbl tbody');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input name="earn_desc"></td>
+    <td><input name="earn_qty" class="num"></td>
+    <td><input name="earn_rate" class="num"></td>
+    <td><input name="earn_amount" class="num amt"></td>
+    <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>`;
+  tb.appendChild(tr); bind(tr);
+}
+
+function addDed(type){
+  const tb = document.querySelector('#ded-tbl tbody');
+  const tr = document.createElement('tr');
+  let opts = '';
+  for (const k in DLABELS){ opts += `<option value="${k}" ${k===type?'selected':''}>${DLABELS[k]}</option>`; }
+  const showRate = type==='EPF' ? '' : 'display:none';
+  tr.innerHTML = `<td><select name="ded_type" onchange="syncLabel(this);toggleRate(this)">${opts}</select></td>
+    <td><input name="ded_label" value="${type==='ADVANCE'||type==='OTHER'?'':DLABELS[type]}"></td>
+    <td class="rate-cell"><select name="ded_rate" class="ded-rate" onchange="applyEpf(this)" style="${showRate}">
+      <option value="">—</option><option value="8">8%</option><option value="11">11%</option><option value="12">12%</option>
+    </select></td>
+    <td><input name="ded_amount" class="num amt"></td>
+    <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>`;
+  tb.appendChild(tr); bind(tr);
+  if(type==='ADVANCE'||type==='OTHER'){ tr.querySelector('input[name=ded_label]').focus(); }
+}
+
+function syncLabel(sel){
+  const inp = sel.closest('tr').querySelector('input[name=ded_label]');
+  if(!inp.value || Object.values(DLABELS).includes(inp.value)){ inp.value = DLABELS[sel.value]; }
+}
+
+function toggleRate(typeSel){
+  const rateSel = typeSel.closest('tr').querySelector('.ded-rate');
+  if(!rateSel) return;
+  if(typeSel.value === 'EPF'){ rateSel.style.display = ''; }
+  else { rateSel.style.display = 'none'; rateSel.value = ''; }
+}
+
+function applyEpf(sel){
+  const rate = num(sel.value);
+  if(rate > 0){
+    const sal = num(document.getElementById('salary').value);
+    sel.closest('tr').querySelector('input[name=ded_amount]').value = (sal*rate/100).toFixed(2);
+  }
+  recalc();
+}
+
+function recomputeEpf(){
+  document.querySelectorAll('#ded-tbl tbody tr').forEach(tr=>{
+    const t = tr.querySelector('select[name=ded_type]');
+    const rs = tr.querySelector('.ded-rate');
+    if(t && rs && t.value==='EPF' && num(rs.value)>0){
+      const sal = num(document.getElementById('salary').value);
+      tr.querySelector('input[name=ded_amount]').value = (sal*num(rs.value)/100).toFixed(2);
+    }
+  });
+  recalc();
+}
+
+function recalc(){
+  let g = num(document.getElementById('salary').value), d = 0;
+  document.querySelectorAll('#earn-tbl input[name=earn_amount]').forEach(i=>g+=num(i.value));
+  document.querySelectorAll('#ded-tbl input[name=ded_amount]').forEach(i=>d+=num(i.value));
+  document.getElementById('gross').textContent = g.toFixed(2);
+  document.getElementById('dedtotal').textContent = d.toFixed(2);
+  document.getElementById('net').textContent = (g-d).toFixed(2);
+}
+
+function bind(scope){
+  (scope||document).querySelectorAll('.amt').forEach(i=>i.addEventListener('input', recalc));
+}
+bind(); recalc(); updateAdv();
+</script>
+{% endblock %}
