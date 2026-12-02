@@ -50,8 +50,8 @@
       {% for e in earnings %}
       <tr>
         <td><input name="earn_desc" value="{{ e['description'] }}"></td>
-        <td><input name="earn_qty" class="num" value="{{ e['qty'] if e['qty'] is not none else '' }}"></td>
-        <td><input name="earn_rate" class="num" value="{{ e['rate'] if e['rate'] is not none else '' }}"></td>
+        <td><input name="earn_qty" class="num earn-qr" value="{{ e['qty'] if e['qty'] is not none else '' }}"></td>
+        <td><input name="earn_rate" class="num earn-qr" value="{{ e['rate'] if e['rate'] is not none else '' }}"></td>
         <td><input name="earn_amount" class="num amt" value="{{ '%.2f'|format(e['amount']) }}"></td>
         <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>
       </tr>
@@ -143,11 +143,27 @@ function addEarn(){
   const tb = document.querySelector('#earn-tbl tbody');
   const tr = document.createElement('tr');
   tr.innerHTML = `<td><input name="earn_desc"></td>
-    <td><input name="earn_qty" class="num"></td>
-    <td><input name="earn_rate" class="num"></td>
+    <td><input name="earn_qty" class="num earn-qr"></td>
+    <td><input name="earn_rate" class="num earn-qr"></td>
     <td><input name="earn_amount" class="num amt"></td>
     <td><button type="button" class="link danger" onclick="rmRow(this)">×</button></td>`;
   tb.appendChild(tr); bind(tr);
+}
+
+function calcEarnRow(inp){
+  const tr = inp.closest('tr');
+  const qStr = tr.querySelector('input[name=earn_qty]').value.trim();
+  const rStr = tr.querySelector('input[name=earn_rate]').value.trim();
+  const amtInp = tr.querySelector('input[name=earn_amount]');
+  if(qStr !== '' && rStr !== ''){
+    const q = parseFloat(qStr), r = parseFloat(rStr);
+    if(!isNaN(q) && !isNaN(r)){
+      amtInp.value = (q * r).toFixed(2);
+    }
+  } else if(qStr !== '' || rStr !== ''){
+    amtInp.value = '';
+  }
+  recalc();
 }
 
 function addDed(type){
@@ -210,7 +226,9 @@ function recalc(){
 }
 
 function bind(scope){
-  (scope||document).querySelectorAll('.amt').forEach(i=>i.addEventListener('input', recalc));
+  const root = scope || document;
+  root.querySelectorAll('.amt').forEach(i=>i.addEventListener('input', recalc));
+  root.querySelectorAll('.earn-qr').forEach(i=>i.addEventListener('input', ()=>calcEarnRow(i)));
 }
 bind(); recalc(); updateAdv();
 </script>

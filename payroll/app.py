@@ -175,6 +175,11 @@ def _parse_payslip_form(form):
     for desc, qty, rate, amt in zip(
             form.getlist("earn_desc"), form.getlist("earn_qty"),
             form.getlist("earn_rate"), form.getlist("earn_amount")):
+        if not (amt or "").strip() and (qty or "").strip() and (rate or "").strip():
+            try:
+                amt = f"{float(qty) * float(rate):.2f}"
+            except ValueError:
+                pass
         if (desc or "").strip() or (amt or "").strip():
             earnings.append({"description": desc, "qty": qty, "rate": rate, "amount": amt})
     deductions = []
