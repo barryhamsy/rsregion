@@ -203,9 +203,10 @@ def payslip_edit(payslip_id=None):
         ps = earnings = deductions = None
         worker = None
         if payslip_id:
-            ps = models.get_payslip(conn, payslip_id)
-            if ps is None:
+            ps_row = models.get_payslip(conn, payslip_id)
+            if ps_row is None:
                 abort(404)
+            ps = dict(ps_row)
             worker = models.get_worker(conn, ps["worker_id"])
             earnings = [dict(e) for e in models.get_earnings(conn, payslip_id)]
             deductions = [dict(d) for d in models.get_deductions(conn, payslip_id)]
