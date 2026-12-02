@@ -99,11 +99,15 @@ def build_voucher_pdf(conn, period_sort, path):
     st_sig = ParagraphStyle("sig", fontName="Helvetica", fontSize=8.5, leading=14)
 
     doc = SimpleDocTemplate(path, pagesize=A4,
-                            leftMargin=13 * mm, rightMargin=13 * mm,
+                            leftMargin=10 * mm, rightMargin=10 * mm,
                             topMargin=10 * mm, bottomMargin=10 * mm,
                             title=f"Payment Voucher - {period}")
-    usable = A4[0] - 32 * mm
-    story = []
+    # Match SimpleDocTemplate's internal Frame (6pt left/right padding), then
+    # reserve padding inside the outer cut-line bounding box.
+    outer_w = doc.width - 12
+    box_pad = 5 * mm
+    usable = outer_w - 2 * box_pad
+    inner_story = []
 
     # ---- header (outer box: company block | script title) ----
     name = _esc(company["name"] if company else "RS REGION SDN. BHD.")
@@ -136,7 +140,7 @@ def build_voucher_pdf(conn, period_sort, path):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
 
-    left_w = 116 * mm
+    left_w = 114 * mm
     header = Table([[inner, Paragraph("Payment Voucher", st_script)]],
                    colWidths=[left_w, usable - left_w])
     header.setStyle(TableStyle([
@@ -147,8 +151,8 @@ def build_voucher_pdf(conn, period_sort, path):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("RIGHTPADDING", (1, 0), (1, 0), 5),
     ]))
-    story.append(header)
-    story.append(Spacer(1, 3 * mm))
+    inner_story.append(header)
+    inner_story.append(Spacer(1, 3 * mm))
 
     # ---- pay to / date ----
     meta = Table([
@@ -163,8 +167,8 @@ def build_voucher_pdf(conn, period_sort, path):
         ("TOPPADDING", (0, 0), (-1, -1), 3),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
-    story.append(meta)
-    story.append(Spacer(1, 3 * mm))
+    inner_story.append(meta)
+    inner_story.append(Spacer(1, 3 * mm))
 
     # ---- worker list ----
     name_w = usable - 46 * mm - 22 * mm
@@ -199,8 +203,8 @@ def build_voucher_pdf(conn, period_sort, path):
 
     lst = Table(data, colWidths=[name_w, 46 * mm, 22 * mm])
     lst.setStyle(TableStyle(cmds))
-    story.append(lst)
-    story.append(Spacer(1, 4 * mm))
+    inner_story.append(lst)
+    inner_story.append(Spacer(1, 4 * mm))
 
     # ---- signatures ----
     sig = Table([[
@@ -215,9 +219,21 @@ def build_voucher_pdf(conn, period_sort, path):
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
-    story.append(sig)
+    inner_story.append(sig)
 
-    doc.build(story)
+    # ---- outer bounding box around the entire payment voucher ----
+    outer = Table([[item] for item in inner_story], colWidths=[outer_w])
+    outer.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
+        ("LEFTPADDING", (0, 0), (-1, -1), box_pad),
+        ("RIGHTPADDING", (0, 0), (-1, -1), box_pad),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (0, 0), box_pad),
+        ("BOTTOMPADDING", (0, -1), (0, -1), box_pad),
+    ]))
+
+    doc.build([outer])
     return path, total
 
 

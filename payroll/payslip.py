@@ -85,9 +85,9 @@ def build_payslip_pdf(conn, payslip_id, path):
     company_name = company["name"] if company else "RS REGION SDN. BHD."
 
     # styles
-    st_company = ParagraphStyle("company", fontName=_HEADER_FONT_BOLD, fontSize=26,
-                                leading=28, textColor=colors.HexColor("#0d3b2c"))
-    st_month = ParagraphStyle("month", fontName=BODY_B, fontSize=12, leading=15,
+    st_company = ParagraphStyle("company", fontName=_HEADER_FONT_BOLD, fontSize=28,
+                                leading=30, textColor=colors.HexColor("#0d3b2c"))
+    st_month = ParagraphStyle("month", fontName=BODY_B, fontSize=12, leading=16,
                               alignment=1)
     st_ident = ParagraphStyle("ident", fontName=BODY, fontSize=10, leading=14,
                               spaceAfter=2)
@@ -98,15 +98,13 @@ def build_payslip_pdf(conn, payslip_id, path):
     st_r = ParagraphStyle("r", fontName=BODY, fontSize=10, leading=13, alignment=2)
 
     doc = SimpleDocTemplate(path, pagesize=A4,
-                            leftMargin=12 * mm, rightMargin=12 * mm,
-                            topMargin=12 * mm, bottomMargin=12 * mm,
+                            leftMargin=16 * mm, rightMargin=16 * mm,
+                            topMargin=14 * mm, bottomMargin=14 * mm,
                             title=f"Payslip - {worker['name']} - {ps['period']}")
-    # Match SimpleDocTemplate's internal Frame (6pt left/right padding), then
-    # reserve padding inside the outer cut-line bounding box.
-    outer_w = doc.width - 12
-    box_pad = 7 * mm
-    usable = outer_w - 2 * box_pad
-    inner = []
+    # Match SimpleDocTemplate's internal Frame (6pt left/right padding)
+    # so Tables and Paragraphs share the exact same left and right edges.
+    usable = doc.width - 12
+    story = []
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -114,8 +112,8 @@ def build_payslip_pdf(conn, payslip_id, path):
     # ---- header: logo next to company name, centered month below ----
     comp_para = Paragraph(esc(company_name), st_company)
     if os.path.exists(LOGO_PATH):
-        logo = Image(LOGO_PATH, width=20 * mm, height=20 * mm)
-        head = Table([[logo, comp_para]], colWidths=[24 * mm, usable - 24 * mm])
+        logo = Image(LOGO_PATH, width=22 * mm, height=22 * mm)
+        head = Table([[logo, comp_para]], colWidths=[26 * mm, usable - 26 * mm])
     else:
         head = Table([[comp_para]], colWidths=[usable])
     head.setStyle(TableStyle([
@@ -125,21 +123,21 @@ def build_payslip_pdf(conn, payslip_id, path):
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
-    inner.append(head)
-    inner.append(Spacer(1, 2.5 * mm))
-    inner.append(Paragraph(f"GAJI BULAN: {esc(ps['period'])}", st_month))
-    inner.append(Spacer(1, 4 * mm))
+    story.append(head)
+    story.append(Spacer(1, 3 * mm))
+    story.append(Paragraph(f"GAJI BULAN: {esc(ps['period'])}", st_month))
+    story.append(Spacer(1, 5 * mm))
 
     # ---- identity (value directly next to label, flush-left with table) ----
     display_name = worker["name"]
     if worker["role"]:
         display_name = f"{worker['name']} ({worker['role']})"
-    inner.append(Paragraph(f"<b>Nama:</b>&nbsp;&nbsp;{esc(display_name)}", st_ident))
-    inner.append(Paragraph(
+    story.append(Paragraph(f"<b>Nama:</b>&nbsp;&nbsp;{esc(display_name)}", st_ident))
+    story.append(Paragraph(
         f"<b>No. IC / No. Passport:</b>&nbsp;&nbsp;{esc(worker['ic_passport'] or '')}",
         st_ident,
     ))
-    inner.append(Spacer(1, 3 * mm))
+    story.append(Spacer(1, 4 * mm))
 
     # ---- body table (earnings + deductions + net) ----
     amt_w = 92
@@ -278,11 +276,11 @@ def build_payslip_pdf(conn, payslip_id, path):
 
     body = Table(rows, colWidths=col_w)
     body.setStyle(TableStyle(cmds))
-    inner.append(body)
-    inner.append(Spacer(1, 4.5 * mm))
+    story.append(body)
+    story.append(Spacer(1, 6 * mm))
 
-    inner.append(Paragraph(f"Tarikh Gaji: {esc(ps['pay_date'] or '')}", st_val))
-    inner.append(Spacer(1, 7 * mm))
+    story.append(Paragraph(f"Tarikh Gaji: {esc(ps['pay_date'] or '')}", st_val))
+    story.append(Spacer(1, 10 * mm))
 
     # ---- signature block ----
     director = company["director_name"] if company else "Rachel Jaffrey"
@@ -290,7 +288,7 @@ def build_payslip_pdf(conn, payslip_id, path):
     sig = Table([
         [Paragraph("Diterima Oleh,", st_val), Paragraph("Daripada,", st_val)],
         ["", Paragraph(f"<b>{esc(company_name)}</b>", st_val)],
-        [Spacer(1, 7 * mm), Spacer(1, 7 * mm)],
+        [Spacer(1, 8 * mm), Spacer(1, 8 * mm)],
         [Paragraph("_____________________", st_val),
          Paragraph("____________________________", st_val)],
         [Paragraph("Name:", st_val), Paragraph(f"<b>{esc(director)}</b>", st_val)],
@@ -304,21 +302,9 @@ def build_payslip_pdf(conn, payslip_id, path):
         ("TOPPADDING", (0, 0), (-1, -1), 1),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
     ]))
-    inner.append(sig)
+    story.append(sig)
 
-    # ---- outer bounding box around the entire payslip (for cutting down from A4) ----
-    outer = Table([[item] for item in inner], colWidths=[outer_w])
-    outer.setStyle(TableStyle([
-        ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
-        ("LEFTPADDING", (0, 0), (-1, -1), box_pad),
-        ("RIGHTPADDING", (0, 0), (-1, -1), box_pad),
-        ("TOPPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (0, 0), 6 * mm),
-        ("BOTTOMPADDING", (0, -1), (0, -1), 6 * mm),
-    ]))
-
-    doc.build([outer])
+    doc.build(story)
     return path
 
 
