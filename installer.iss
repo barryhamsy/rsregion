@@ -34,7 +34,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "dist\RS_REGION_Payroll\*"; DestDir: "{app}"; Excludes: "payroll.db"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\RS_REGION_Payroll\*"; DestDir: "{app}"; Excludes: "payroll.db,payroll_einvoice.db"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Install initial seeded database only if one does not already exist, and preserve user data across upgrades/uninstalls
 Source: "payroll.db"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion

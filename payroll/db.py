@@ -62,6 +62,23 @@ def _resolve_default_db():
 
 # The DB lives next to the project root / executable by default (or %LOCALAPPDATA% if read-only).
 DEFAULT_DB = _resolve_default_db()
+EINVOICE_DB = os.environ.get(
+    "PAYROLL_EINVOICE_DB",
+    os.path.join(os.path.dirname(DEFAULT_DB), "payroll_einvoice.db"),
+)
+
+DB_MODES = {
+    "main": {
+        "path": DEFAULT_DB,
+        "label": "Payroll",
+        "filename": os.path.basename(DEFAULT_DB),
+    },
+    "einvoice": {
+        "path": EINVOICE_DB,
+        "label": "E-Invoicing",
+        "filename": os.path.basename(EINVOICE_DB),
+    },
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS company (
@@ -172,6 +189,52 @@ def init_db(path=DEFAULT_DB):
         conn.commit()
     finally:
         conn.close()
+
+
+def copy_master_data(source_path=DEFAULT_DB, target_path=EINVOICE_DB):
+    """Copy company info and missing workers (without salary/advance data) into target DB."""
+    if not db_exists(source_path):
+        return 0
+    added = 0
+    with db_cursor(source_path) as src, db_cursor(target_path) as dst:
+        dst_company = dst.execute("SELECT id FROM company ORDER BY id LIMIT 1").fetchone()
+        src_company = src.execute("SELECT * FROM company ORDER BY id LIMIT 1").fetchone()
+        if dst_company is None and src_company is not None:
+            cur = dst.execute(
+                "INSERT INTO company (name,address,tel,fax,director_name,director_title) "
+                "VALUES (?,?,?,?,?,?)",
+                (src_company["name"], src_company["address"], src_company["tel"],
+                 src_company["fax"], src_company["director_name"], src_company["director_title"]),
+            )
+            dst_company_id = cur.lastrowid
+        else:
+            dst_company_id = dst_company["id"] if dst_company else None
+
+        existing_names = {
+            r["name"].strip().lower()
+            for r in dst.execute("SELECT name FROM worker").fetchall()
+            if r["name"]
+        }
+        for w in src.execute("SELECT * FROM worker ORDER BY sort_order, id").fetchall():
+            if w["name"].strip().lower() in existing_names:
+                continue
+            dst.execute(
+                "INSERT INTO worker (company_id,name,ic_passport,role,contract_group,"
+                "sort_order,advance_balance,active) VALUES (?,?,?,?,?,?,0,?)",
+                (dst_company_id, w["name"], w["ic_passport"], w["role"],
+                 w["contract_group"], w["sort_order"], w["active"]),
+            )
+            existing_names.add(w["name"].strip().lower())
+            added += 1
+    return added
+
+
+def init_einvoice_db(source_path=DEFAULT_DB, target_path=EINVOICE_DB):
+    """Ensure the separate e-invoicing DB exists; seed company & worker list only (no salary data)."""
+    fresh = not db_exists(target_path)
+    init_db(target_path)
+    if fresh and db_exists(source_path):
+        copy_master_data(source_path, target_path)
 
 
 def db_exists(path=DEFAULT_DB):

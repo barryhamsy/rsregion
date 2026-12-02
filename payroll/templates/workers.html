@@ -2,7 +2,14 @@
 {% block body %}
 <div class="page-head">
   <h1>Workers</h1>
-  <a class="btn" href="{{ url_for('worker_edit') }}">+ Add worker</a>
+  <div class="head-actions">
+    {% if db_mode == 'einvoice' %}
+    <form method="post" action="{{ url_for('workers_sync_from_main') }}" style="margin:0">
+      <button class="btn ghost" type="submit">Copy missing from Payroll</button>
+    </form>
+    {% endif %}
+    <a class="btn" href="{{ url_for('worker_edit') }}">+ Add worker</a>
+  </div>
 </div>
 <div class="card">
 <table class="tbl">

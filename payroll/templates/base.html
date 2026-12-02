@@ -3,12 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}RS REGION Payroll{% endblock %}</title>
+  <title>{% block title %}RS REGION {{ db_label }}{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="mode-{{ db_mode }}">
   <header class="topbar">
-    <a class="brand" href="{{ url_for('index') }}">RS&nbsp;REGION <span>Payroll</span></a>
+    <a class="brand" href="{{ url_for('index') }}">RS&nbsp;REGION <span>{{ db_label }}</span></a>
+    <div class="db-switch" role="group" aria-label="Database mode">
+      <a class="db-tab {% if db_mode == 'main' %}active{% endif %}" href="{{ url_for('switch_db', mode='main') }}">Payroll</a>
+      <a class="db-tab {% if db_mode == 'einvoice' %}active{% endif %}" href="{{ url_for('switch_db', mode='einvoice') }}">E-Invoicing</a>
+    </div>
     <nav>
       <a href="{{ url_for('index') }}">Dashboard</a>
       <a href="{{ url_for('payslip_edit') }}">New Payslip</a>
@@ -19,15 +23,17 @@
   </header>
 
   <main class="container">
-    {% with messages = get_flashed_messages() %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="flash">{% for m in messages %}<div>{{ m }}</div>{% endfor %}</div>
+        {% for cat, m in messages %}
+          <div class="flash {{ cat }}">{{ m }}</div>
+        {% endfor %}
       {% endif %}
     {% endwith %}
     {% block body %}{% endblock %}
   </main>
 
-  <footer class="foot">Local payroll system · data stored in <code>payroll.db</code> (SQLite)</footer>
+  <footer class="foot">Local {{ db_label | lower }} system · data stored in <code>{{ db_filename }}</code> (SQLite)</footer>
   {% block scripts %}{% endblock %}
 </body>
 </html>

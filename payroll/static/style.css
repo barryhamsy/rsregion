@@ -9,12 +9,20 @@ body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;
 a{color:var(--brand);text-decoration:none}
 a:hover{text-decoration:underline}
 
-.topbar{display:flex;align-items:center;gap:28px;background:var(--brand);
-  color:#fff;padding:12px 24px}
+.topbar{display:flex;align-items:center;gap:20px;background:var(--brand);
+  color:#fff;padding:12px 24px;flex-wrap:wrap}
 .topbar .brand{color:#fff;font-weight:700;letter-spacing:.5px;font-size:16px}
-.topbar .brand span{font-weight:400;opacity:.8}
+.topbar .brand span{font-weight:400;opacity:.85}
 .topbar nav{display:flex;gap:18px;margin-left:auto}
 .topbar nav a{color:#dff0e9;font-weight:500}
+
+.db-switch{display:inline-flex;background:rgba(0,0,0,.22);border-radius:8px;padding:3px;gap:2px}
+.db-tab{color:rgba(255,255,255,.82);font-size:12px;font-weight:600;padding:4px 11px;border-radius:6px;text-decoration:none}
+.db-tab:hover{color:#fff;text-decoration:none;background:rgba(255,255,255,.1)}
+.db-tab.active{background:#fff;color:var(--brand)}
+
+body.mode-einvoice{--brand:#1d3b66;--brand-ink:#13294a}
+body.mode-einvoice .topbar nav a{color:#dce8fa}
 
 .container{max-width:1000px;margin:26px auto;padding:0 20px}
 .foot{max-width:1000px;margin:30px auto;padding:0 20px;color:var(--muted);font-size:12px}
@@ -74,6 +82,7 @@ input.locked,select.locked{background:#f0f2f4}
 
 .flash{background:#e7f6ee;border:1px solid #bfe6cf;color:#1d6b43;
   padding:10px 14px;border-radius:8px;margin-bottom:16px}
+.flash.error{background:#fdecea;border-color:#f5c2c0;color:#9b1c1c}
 
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-block;background:#eef2f5;border:1px solid var(--line);border-radius:20px;

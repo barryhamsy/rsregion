@@ -4,6 +4,12 @@
   <h1>{{ 'Edit payslip' if ps.get('id') else 'New payslip' }}</h1>
 </div>
 
+{% if not workers %}
+  <div class="card notice">
+    No active workers found. <a href="{{ url_for('worker_edit') }}">Add a worker first</a> before creating a payslip.
+  </div>
+{% endif %}
+
 <div id="adv-banner" class="adv-banner">
   Outstanding advance for <strong id="adv-name">this worker</strong>:
   <strong>RM <span id="adv-amt">0.00</span></strong>
@@ -13,6 +19,7 @@
   <div class="row">
     <label>Worker
       <select name="worker_id" id="worker-sel" required onchange="updateAdv()">
+        <option value="">-- Select a worker --</option>
         {% for w in workers %}
           <option value="{{ w['id'] }}" data-name="{{ w['name'] }}" {% if w['id']==ps['worker_id'] %}selected{% endif %}>
             {{ w['name'] }}{% if w['role'] %} ({{ w['role'] }}){% endif %}
@@ -133,10 +140,11 @@ function updateAdv(){
   const sel = document.getElementById('worker-sel');
   if(!sel) return;
   const opt = sel.options[sel.selectedIndex];
-  const bal = BAL[sel.value] || 0;
-  document.getElementById('adv-name').textContent = opt ? opt.dataset.name : 'this worker';
+  const hasWorker = !!sel.value;
+  const bal = hasWorker ? (BAL[sel.value] || 0) : 0;
+  document.getElementById('adv-name').textContent = (hasWorker && opt) ? opt.dataset.name : 'selected worker';
   document.getElementById('adv-amt').textContent = bal.toFixed(2);
-  document.getElementById('adv-banner').classList.toggle('zero', bal <= 0);
+  document.getElementById('adv-banner').classList.toggle('zero', !hasWorker || bal <= 0);
 }
 
 function addEarn(){
