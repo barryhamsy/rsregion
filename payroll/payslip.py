@@ -88,10 +88,13 @@ def build_payslip_pdf(conn, payslip_id, path):
     st_company = ParagraphStyle("company", fontName=_HEADER_FONT_BOLD, fontSize=28,
                                 leading=30, textColor=colors.HexColor("#0d3b2c"))
     st_month = ParagraphStyle("month", fontName=BODY_B, fontSize=12, leading=16,
-                              spaceBefore=2)
-    st_lbl = ParagraphStyle("lbl", fontName=BODY_B, fontSize=10, leading=13)
+                              alignment=1)
+    st_ident = ParagraphStyle("ident", fontName=BODY, fontSize=10, leading=14,
+                              spaceAfter=2)
     st_val = ParagraphStyle("val", fontName=BODY, fontSize=10, leading=13)
     st_desc = ParagraphStyle("desc", fontName=BODY, fontSize=9.5, leading=12)
+    st_center_b = ParagraphStyle("centerb", fontName=BODY_B, fontSize=9.5, leading=12,
+                                 alignment=1)
     st_note = ParagraphStyle("note", fontName=BODY, fontSize=9, leading=12,
                              textColor=colors.HexColor("#333333"))
     st_r = ParagraphStyle("r", fontName=BODY, fontSize=10, leading=13, alignment=2)
@@ -100,17 +103,21 @@ def build_payslip_pdf(conn, payslip_id, path):
                             leftMargin=16 * mm, rightMargin=16 * mm,
                             topMargin=14 * mm, bottomMargin=14 * mm,
                             title=f"Payslip - {worker['name']} - {ps['period']}")
-    usable = A4[0] - 32 * mm
+    # Match SimpleDocTemplate's internal Frame (which has 6pt left/right padding)
+    # so Tables and Paragraphs share the exact same left and right edges.
+    usable = doc.width - 12
     story = []
 
-    # ---- header: logo next to company name ----
-    header_bits = [Paragraph(company_name, st_company),
-                   Paragraph(f"GAJI BULAN: {ps['period']}", st_month)]
+    def esc(s):
+        return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    # ---- header: logo next to company name, centered month below ----
+    comp_para = Paragraph(esc(company_name), st_company)
     if os.path.exists(LOGO_PATH):
         logo = Image(LOGO_PATH, width=22 * mm, height=22 * mm)
-        head = Table([[logo, header_bits]], colWidths=[26 * mm, usable - 26 * mm])
+        head = Table([[logo, comp_para]], colWidths=[26 * mm, usable - 26 * mm])
     else:
-        head = Table([[header_bits]], colWidths=[usable])
+        head = Table([[comp_para]], colWidths=[usable])
     head.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
@@ -119,31 +126,24 @@ def build_payslip_pdf(conn, payslip_id, path):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     story.append(head)
-    story.append(Spacer(1, 6 * mm))
+    story.append(Spacer(1, 3 * mm))
+    story.append(Paragraph(f"GAJI BULAN: {esc(ps['period'])}", st_month))
+    story.append(Spacer(1, 5 * mm))
 
-    # ---- identity ----
+    # ---- identity (value directly next to label, flush-left with table) ----
     display_name = worker["name"]
     if worker["role"]:
         display_name = f"{worker['name']} ({worker['role']})"
-    ident = Table([
-        [Paragraph("Nama:", st_lbl), Paragraph(display_name, st_val)],
-        [Paragraph("No. IC / No. Passport:", st_lbl),
-         Paragraph(worker["ic_passport"] or "", st_val)],
-    ], colWidths=[48 * mm, usable - 48 * mm])
-    ident.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-    ]))
-    story.append(ident)
+    story.append(Paragraph(f"<b>Nama:</b>&nbsp;&nbsp;{esc(display_name)}", st_ident))
+    story.append(Paragraph(
+        f"<b>No. IC / No. Passport:</b>&nbsp;&nbsp;{esc(worker['ic_passport'] or '')}",
+        st_ident,
+    ))
     story.append(Spacer(1, 4 * mm))
 
     # ---- body table (earnings + deductions + net) ----
     amt_w = 92
     col_w = [usable - amt_w, amt_w]
-
-    def esc(s):
-        return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     st_rb = ParagraphStyle("rb", fontName=BODY_B, fontSize=11, leading=14, alignment=2)
 
@@ -163,7 +163,10 @@ def build_payslip_pdf(conn, payslip_id, path):
 
     # header row
     rows.append(["DESKRIPSI GAJI", "NILAI"])
-    cmds += [("FONT", (0, r), (-1, r), BODY_B, 10)]
+    cmds += [
+        ("FONT", (0, r), (-1, r), BODY_B, 10),
+        ("ALIGN", (0, r), (0, r), "CENTER"),
+    ]
     r += 1
 
     # category subheader
@@ -186,13 +189,25 @@ def build_payslip_pdf(conn, payslip_id, path):
         rows.append([Paragraph(f"{i}.&nbsp;&nbsp;{d}", st_desc), _money(amt)])
         r += 1
 
-    # gross
-    rows.append(["Jumlah", _money(gross)])
-    cmds += [("FONT", (0, r), (1, r), BODY_B, 10)]
+    # empty row space below GAJI POKOK description
+    rows.append([Spacer(1, 14 * mm), ""])
     r += 1
 
-    # POTONGAN header
-    rows.append([Paragraph("<b>POTONGAN</b>", st_desc), ""])
+    # gross
+    rows.append(["Jumlah", _money(gross)])
+    cmds += [
+        ("FONT", (0, r), (1, r), BODY_B, 10),
+        ("ALIGN", (0, r), (0, r), "RIGHT"),
+    ]
+    r += 1
+
+    # empty space between gaji pokok and potongan
+    rows.append([Spacer(1, 6 * mm), ""])
+    cmds += [("SPAN", (0, r), (1, r))]
+    r += 1
+
+    # POTONGAN header (centered)
+    rows.append([Paragraph("<b>POTONGAN</b>", st_center_b), ""])
     cmds += [("SPAN", (0, r), (1, r))]
     r += 1
 
@@ -209,7 +224,10 @@ def build_payslip_pdf(conn, payslip_id, path):
 
     # deductions total
     rows.append(["Jumlah", _money(total_ded)])
-    cmds += [("FONT", (0, r), (1, r), BODY_B, 10)]
+    cmds += [
+        ("FONT", (0, r), (1, r), BODY_B, 10),
+        ("ALIGN", (0, r), (0, r), "RIGHT"),
+    ]
     r += 1
 
     # net
