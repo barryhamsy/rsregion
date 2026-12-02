@@ -155,7 +155,6 @@ def build_payslip_pdf(conn, payslip_id, path):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
         ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
         ("BOX", (0, 0), (-1, -1), 1.0, colors.black),
         ("ALIGN", (1, 0), (1, -1), "RIGHT"),
     ]
@@ -166,13 +165,18 @@ def build_payslip_pdf(conn, payslip_id, path):
     cmds += [
         ("FONT", (0, r), (-1, r), BODY_B, 10),
         ("ALIGN", (0, r), (0, r), "CENTER"),
+        ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+        ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
     ]
     r += 1
 
     # category subheader
     if ps["earnings_header"]:
         rows.append([Paragraph(f"<b>{esc(ps['earnings_header'])}</b>", st_desc), ""])
-        cmds += [("SPAN", (0, r), (1, r))]
+        cmds += [
+            ("SPAN", (0, r), (1, r)),
+            ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+        ]
         r += 1
 
     # earnings (salary line first, then the additional earning lines)
@@ -182,44 +186,73 @@ def build_payslip_pdf(conn, payslip_id, path):
         items.append(("Gaji / Salary", None, None, salary))
     for e in earnings:
         items.append((e["description"], e["qty"], e["rate"], e["amount"]))
-    for i, (desc, qty, rate, amt) in enumerate(items, 1):
-        d = esc(desc)
-        if qty is not None and rate is not None:
-            d = f"{d} &nbsp;({_g(qty)} x {_g(rate)})"
-        rows.append([Paragraph(f"{i}.&nbsp;&nbsp;{d}", st_desc), _money(amt)])
-        r += 1
 
-    # empty row space below GAJI POKOK description
-    rows.append([Spacer(1, 14 * mm), ""])
-    r += 1
+    earn_start = r
+    if items:
+        for i, (desc, qty, rate, amt) in enumerate(items, 1):
+            d = esc(desc)
+            if qty is not None and rate is not None:
+                d = f"{d} &nbsp;({_g(qty)} x {_g(rate)})"
+            rows.append([Paragraph(f"{i}.&nbsp;&nbsp;{d}", st_desc), _money(amt)])
+            r += 1
+        earn_end = r - 1
+        cmds += [
+            ("VALIGN", (0, earn_start), (-1, earn_end), "TOP"),
+            ("LINEAFTER", (0, earn_start), (0, earn_end), 0.5, colors.black),
+            ("BOTTOMPADDING", (0, earn_end), (-1, earn_end), 14 * mm),
+            ("LINEBELOW", (0, earn_end), (-1, earn_end), 0.5, colors.black),
+        ]
+    else:
+        rows.append([Spacer(1, 14 * mm), ""])
+        cmds += [
+            ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+            ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+        ]
+        r += 1
 
     # gross
     rows.append(["Jumlah", _money(gross)])
     cmds += [
         ("FONT", (0, r), (1, r), BODY_B, 10),
         ("ALIGN", (0, r), (0, r), "RIGHT"),
+        ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+        ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
     ]
     r += 1
 
     # empty space between gaji pokok and potongan
     rows.append([Spacer(1, 6 * mm), ""])
-    cmds += [("SPAN", (0, r), (1, r))]
+    cmds += [
+        ("SPAN", (0, r), (1, r)),
+        ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+    ]
     r += 1
 
     # POTONGAN header (centered)
     rows.append([Paragraph("<b>POTONGAN</b>", st_center_b), ""])
-    cmds += [("SPAN", (0, r), (1, r))]
+    cmds += [
+        ("SPAN", (0, r), (1, r)),
+        ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+    ]
     r += 1
 
     if deductions:
         for d in deductions:
             style = st_r if d["dtype"] in ("EPF", "SOCSO", "PCB") else st_note
             rows.append([Paragraph(esc(d["label"]), style), _money(d["amount"])])
+            cmds += [
+                ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+                ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+            ]
             if style is st_note:
                 cmds += [("VALIGN", (0, r), (-1, r), "TOP")]
             r += 1
     else:
         rows.append([Paragraph("<i>Tiada Potongan</i>", st_desc), ""])
+        cmds += [
+            ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+            ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
+        ]
         r += 1
 
     # deductions total
@@ -227,13 +260,18 @@ def build_payslip_pdf(conn, payslip_id, path):
     cmds += [
         ("FONT", (0, r), (1, r), BODY_B, 10),
         ("ALIGN", (0, r), (0, r), "RIGHT"),
+        ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+        ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
     ]
     r += 1
 
     # net
     rows.append([Paragraph("Jumlah Gaji Terima", st_rb), _money(net)])
-    cmds += [("FONT", (1, r), (1, r), BODY_B, 11),
-             ("BACKGROUND", (0, r), (1, r), colors.HexColor("#FFF3CD"))]
+    cmds += [
+        ("FONT", (1, r), (1, r), BODY_B, 11),
+        ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
+        ("BACKGROUND", (0, r), (1, r), colors.HexColor("#FFF3CD")),
+    ]
     r += 1
 
     body = Table(rows, colWidths=col_w)
