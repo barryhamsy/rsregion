@@ -228,10 +228,12 @@ def build_payslip_pdf(conn, payslip_id, path):
     ]
     r += 1
 
-    # POTONGAN header (centered)
-    rows.append([Paragraph("<b>POTONGAN</b>", st_center_b), ""])
+    # POTONGAN header (matching DESKRIPSI GAJI | NILAI)
+    rows.append(["POTONGAN", "NILAI"])
     cmds += [
-        ("SPAN", (0, r), (1, r)),
+        ("FONT", (0, r), (-1, r), BODY_B, 10),
+        ("ALIGN", (0, r), (0, r), "CENTER"),
+        ("LINEAFTER", (0, r), (0, r), 0.5, colors.black),
         ("LINEBELOW", (0, r), (-1, r), 0.5, colors.black),
     ]
     r += 1
